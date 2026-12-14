@@ -240,6 +240,14 @@ class Visualizer:
                     sim_pause_button.label = "Pause Simulation"
                     self.sim_pause_updated.set()
 
+        show_body_frames = self.server.gui.add_checkbox("Body frames", initial_value=False)
+        self.gui_elements["show_body_frames"] = show_body_frames
+
+        @show_body_frames.on_update
+        def _(_: viser.GuiEvent) -> None:
+            """Toggle the local coordinate axes of each body."""
+            self.viser_model.set_body_frames_visible(show_body_frames.value)
+
         # create a display for plan time
         self.gui_elements["plan_time_display"] = self.server.gui.add_number(
             "plan time (ms)",

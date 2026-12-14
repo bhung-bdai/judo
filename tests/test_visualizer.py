@@ -53,6 +53,22 @@ def test_set_data() -> None:
         assert np.allclose(viser_model._bodies[i].wxyz, data.xquat[i]), f"Orientation mismatch for body {i}"
 
 
+def test_body_frames() -> None:
+    """Body axes can be toggled independently of the world and body geometry."""
+    viser_model = ViserMjModel(viser_server, spec)
+    world, *bodies = viser_model._bodies
+    assert bodies and not any(body.show_axes for body in bodies)
+
+    viser_model.set_body_frames_visible(True)
+    assert not world.show_axes
+    assert all(body.show_axes for body in bodies)
+
+    viser_model.set_body_frames_visible(False)
+    assert not any(body.show_axes for body in bodies)
+    assert all(body.visible for body in bodies)
+    viser_model.remove()
+
+
 def test_ground_plane() -> None:
     """Test that the ground plane can be toggled on and off."""
     viser_model_with_plane = ViserMjModel(viser_server, spec, show_ground_plane=True)

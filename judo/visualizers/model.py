@@ -246,6 +246,11 @@ class ViserMjModel:
             trace.remove()
         self._traces = []
 
+    def set_body_frames_visible(self, visible: bool) -> None:
+        """Toggle local axes for non-world bodies without hiding their geometry."""
+        for body in self._bodies[1:]:
+            body.show_axes = visible
+
     def set_data(self, data: MjData) -> None:
         """Write updated configuration from mujoco data to viser viewer."""
         # Loop over all bodies, just reading the FK results from data.
@@ -296,9 +301,11 @@ class ViserMjModel:
                     set_segment_points(self._traces[1], traces[all_traces_rollout_size:, :, :])
 
     def remove(self) -> None:
-        """Wrapper function to remove all geometries from Viser."""
+        """Remove geometries, body frames, and traces from Viser."""
         for geom in self._geoms:
             geom.remove()
+        for body in self._bodies:
+            body.remove()
         self.remove_traces()
 
 
