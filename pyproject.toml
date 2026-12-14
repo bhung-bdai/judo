@@ -35,6 +35,7 @@ dependencies = [
     "mujoco>=3.6.0,<3.7",
     "numpy",
     "pillow",  # for displaying app logo
+    "pyyaml", #  for pre-commit
     "pycparser",
     "requests",  # for sharing GUI link
     "rich",  # for displaying tables in benchmarking
@@ -103,6 +104,9 @@ addopts = "-n=8 --disable-warnings"
 testpaths = [
     "tests",
 ]
+
+[tool.pixi.feature.dev.dependencies]
+pre-commit = "*"
 
 [tool.pyright]
 include = ["judo", "tests", "run_mpc"]

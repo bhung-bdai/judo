@@ -72,6 +72,10 @@ class MJWarpRolloutBackend(BatchedRolloutBackend):
         locomotion_controller: BatchedSpotLocomotion | None = None,
         device: str = DEVICE,
         check_nan: bool = False,
+        *,
+        ccd_iterations: int = CCD_ITERATIONS,
+        nconmax: int = NCONMAX,
+        njmax: int = NJMAX,
     ) -> None:
         """Initialize the backend with optional hierarchical control.
 
@@ -83,6 +87,9 @@ class MJWarpRolloutBackend(BatchedRolloutBackend):
             device: Device for GPU operations.
             check_nan: If True, check for NaN in rollout outputs and log warnings.
                 Useful for debugging mujoco_warp contact solver issues (e.g. low friction).
+            ccd_iterations: Number of CCD iterations for the solver.
+            nconmax: Maximum number of contacts.
+            njmax: Maximum number of joints.
         """
         self.check_nan = check_nan
         assert device != "cpu", "RolloutBackend requires a GPU device."
@@ -93,16 +100,19 @@ class MJWarpRolloutBackend(BatchedRolloutBackend):
         self.num_threads = num_threads
         self.num_problems = num_problems
         self.num_worlds = num_threads * num_problems
+        self._ccd_iterations = ccd_iterations
+        self._nconmax = nconmax
+        self._njmax = njmax
 
         with wp.ScopedDevice(device):
             self.mjw_model = mjw.put_model(self.model)
-            self.mjw_model.opt.ccd_iterations = CCD_ITERATIONS
+            self.mjw_model.opt.ccd_iterations = self._ccd_iterations
             self.mjw_data = mjw.put_data(
                 self.model,
                 self.data,
                 nworld=self.num_worlds,
-                nconmax=NCONMAX,
-                njmax=NJMAX,
+                nconmax=self._nconmax,
+                njmax=self._njmax,
             )
 
         # Warm up kernels before CUDA graph capture (compilation not allowed during capture)
@@ -273,15 +283,15 @@ class MJWarpRolloutBackend(BatchedRolloutBackend):
         self.num_problems = num_problems
         self.num_worlds = num_threads * num_problems
 
-        with wp.ScopedDevice(DEVICE):
+        with wp.ScopedDevice(self.device):
             self.mjw_model = mjw.put_model(self.model)
-            self.mjw_model.opt.ccd_iterations = CCD_ITERATIONS
+            self.mjw_model.opt.ccd_iterations = self._ccd_iterations
             self.mjw_data = mjw.put_data(
                 self.model,
                 self.data,
                 nworld=self.num_worlds,
-                nconmax=NCONMAX,
-                njmax=NJMAX,
+                nconmax=self._nconmax,
+                njmax=self._njmax,
             )
 
         # Warm up kernels before CUDA graph capture
@@ -301,6 +311,8 @@ class MJWarpRolloutBackend(BatchedRolloutBackend):
     def reset_timers(self) -> None:
         """Reset all timing statistics."""
         self.timer_cpu_to_gpu.reset()
+        self.timer_rollout.reset()
+        self.timer_gpu_to_cpu.reset()
 
     def reset(self) -> None:
         """Reset internal state (controllers and step counter)."""
