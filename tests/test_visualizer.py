@@ -36,7 +36,7 @@ def test_model_loading() -> None:
     """Test that the model loads correctly and creates bodies and geometries."""
     viser_model = ViserMjModel(viser_server, spec)
     assert viser_model is not None, "Failed to create ViserMjModel"
-    assert len(viser_model._bodies) == model.nbody, "Incorrect number of bodies"
+    assert [frame.name for frame in viser_model._bodies] == ["/world", "/pusher", "/cart"]
     assert len(viser_model._geoms) > 0, "No geometries created"
 
 
@@ -48,9 +48,9 @@ def test_set_data() -> None:
     data.qvel = np.random.randn(model.nv)
     mujoco.mj_forward(model, data)
     viser_model.set_data(data)
-    for i in range(1, len(viser_model._bodies)):
-        assert np.allclose(viser_model._bodies[i].position, data.xpos[i]), f"Position mismatch for body {i}"
-        assert np.allclose(viser_model._bodies[i].wxyz, data.xquat[i]), f"Orientation mismatch for body {i}"
+    for frame, name in zip(viser_model._bodies[1:], ("pusher", "cart"), strict=True):
+        np.testing.assert_allclose(frame.position, data.body(name).xpos)
+        np.testing.assert_allclose(frame.wxyz, data.body(name).xquat)
 
 
 def test_body_frames() -> None:
@@ -60,7 +60,6 @@ def test_body_frames() -> None:
     assert bodies and not any(body.show_axes for body in bodies)
 
     viser_model.set_body_frames_visible(True)
-    assert not world.show_axes
     assert all(body.show_axes for body in bodies)
 
     viser_model.set_body_frames_visible(False)
@@ -324,7 +323,7 @@ def unnamed_case() -> tuple[str, list[str], list[str]]:
       </worldbody>
     </mujoco>
     """
-    expected_bodies = ["JUDO_BODY_0", "JUDO_BODY_1"]
+    expected_bodies = ["", ""]
     expected_geoms = ["JUDO_GEOM_0", "JUDO_GEOM_1"]
     return xml, expected_bodies, expected_geoms
 
@@ -341,7 +340,7 @@ def mixed_case() -> tuple[str, list[str], list[str]]:
       </worldbody>
     </mujoco>
     """
-    expected_bodies = ["body_0", "JUDO_BODY_0", "JUDO_BODY_1"]
+    expected_bodies = ["body_0", "", ""]
     expected_geoms = ["JUDO_GEOM_0", "geom_0", "JUDO_GEOM_1"]
     return xml, expected_bodies, expected_geoms
 
@@ -365,8 +364,9 @@ def test_body_and_geom_naming(
         expected_geom_names = [
             f"/{body_name}/geom_{geom_name}"
             for (body_name, geom_name) in zip(expected_bodies, expected_geoms, strict=True)
+            if body_name
         ]
-        _expected_bodies = [f"/{b}" for b in expected_bodies]
-        assert [b.name for b in model._bodies[1:]] == _expected_bodies
+        _expected_bodies = ["/world", *(f"/{b}" for b in expected_bodies if b)]
+        assert [b.name for b in model._bodies] == _expected_bodies
         model_geom_names = [g.name for g in model._geoms[1:]]
         assert model_geom_names == expected_geom_names

@@ -33,6 +33,8 @@ DEFAULT_GRID_CELL_COLOR = (0.27, 0.55, 1)
 DEFAULT_SPHERE_SUBDIVISIONS = 3
 DEFAULT_SPLINE_COLOR = (0.8, 0.1, 0.8)
 DEFAULT_BEST_SPLINE_COLOR = (0.96, 0.7, 0.0)
+DEFAULT_AXIS_RADIUS = 0.01
+DEFAULT_AXIS_LENGTH = 0.25
 
 
 class ViserMjModel:
@@ -56,17 +58,8 @@ class ViserMjModel:
         self._target = target
         self._spec = spec
 
-        # give default names to any unnamed geoms and bodies
+        # Give unnamed geoms a name for lookup in the compiled model.
         _geom_placeholder_idx = 0
-        _body_placeholder_idx = 0
-        for body in self._spec.bodies[1:]:
-            # Sharp edge: not using the tree structure of the kinematics ...
-            body_name = body.name
-            if not body_name:
-                body_name = f"JUDO_BODY_{_body_placeholder_idx}"
-                body.name = body_name
-                _body_placeholder_idx += 1
-
         for geom in self._spec.geoms:
             geom_name = geom.name
             if not geom_name:  # if geom has no name, use a placeholder.
@@ -78,17 +71,25 @@ class ViserMjModel:
 
         # Assume first body is root of kinematic tree.
         self._bodies = [self._target.scene.add_frame(self._spec.bodies[0].name, show_axes=False)]
+        self._body_ids: list[int] = []
         self._geoms: List = []
 
         # Show world plane if desired.
         if show_ground_plane:
             self._geoms.append(add_plane(self._target, "ground_plane"))
 
-        # Add coordinate frame for each non-world body in model.
+        # Only render named bodies and their directly attached geometry.
         for body in self._spec.bodies[1:]:
             # Sharp edge: not using the tree structure of the kinematics ...
             body_name = body.name
-            self._bodies.append(self._target.scene.add_frame(body_name, show_axes=False))
+            if not body_name:
+                continue
+            self._body_ids.append(self._model.body(body_name).id)
+            self._bodies.append(
+                self._target.scene.add_frame(
+                    body_name, show_axes=False, axes_length=DEFAULT_AXIS_LENGTH, axes_radius=DEFAULT_AXIS_RADIUS
+                )
+            )
 
             for geom in body.geoms:
                 geom_name = f"{body_name}/geom_{geom.name}"
@@ -253,14 +254,11 @@ class ViserMjModel:
 
     def set_data(self, data: MjData) -> None:
         """Write updated configuration from mujoco data to viser viewer."""
-        # Loop over all bodies, just reading the FK results from data.
-        for i in range(1, len(self._bodies)):
-            # Use atomic to update both position/orientation synchronously.
+        # The world frame is static; unnamed bodies have no frame.
+        for frame, body_id in zip(self._bodies[1:], self._body_ids, strict=True):
             with self._target.atomic():
-                # Line up order of bodies in spec with order of bodies in model.
-                data_idx = self._model.body(self._spec.bodies[i].name).id
-                self._bodies[i].position = tuple(data.xpos[data_idx])
-                self._bodies[i].wxyz = tuple(data.xquat[data_idx])
+                frame.position = tuple(data.xpos[body_id])
+                frame.wxyz = tuple(data.xquat[body_id])
 
     def set_traces(self, traces: np.ndarray | None, all_traces_rollout_size: int) -> None:
         """Write updated traces to viser viewer.

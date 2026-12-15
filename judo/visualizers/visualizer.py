@@ -240,7 +240,7 @@ class Visualizer:
                     sim_pause_button.label = "Pause Simulation"
                     self.sim_pause_updated.set()
 
-        show_body_frames = self.server.gui.add_checkbox("Body frames", initial_value=False)
+        show_body_frames = self.server.gui.add_checkbox("body frames", initial_value=False)
         self.gui_elements["show_body_frames"] = show_body_frames
 
         @show_body_frames.on_update
